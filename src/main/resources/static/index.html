@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestão de Ativos TI - InfoPlanet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f0f2f5; padding: 20px; font-family: 'Segoe UI', sans-serif; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        .header-custom { background: linear-gradient(135deg, #0d6efd 0%, #003d99 100%); color: white; border-radius: 12px; padding: 20px; margin-bottom: 30px; }
+        .btn-add { background-color: #198754; color: white; }
+        .btn-edit { background-color: #ffc107; color: #000; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-custom text-center">
+        <h1>🖥️ Catálogo de Dispositivos de TI</h1>
+        <p>Inventário Centralizado - InfoPlanet | Barra Mansa - RJ</p>
+    </div>
+
+    <div class="card p-4">
+        <h5 id="formTitle" class="card-title mb-3">Novo Equipamento</h5>
+        <form id="deviceForm" class="row g-3">
+            <input type="hidden" id="deviceId">
+            <div class="col-md-3">
+                <input type="text" id="name" class="form-control" placeholder="Nome" required>
+            </div>
+            <div class="col-md-2">
+                <input type="text" id="brand" class="form-control" placeholder="Marca" required>
+            </div>
+            <div class="col-md-2">
+                <input type="text" id="assetTag" class="form-control" placeholder="Tag" required>
+            </div>
+            <div class="col-md-2">
+                <select id="category" class="form-select">
+                    <option value="Notebook">Notebook</option>
+                    <option value="Monitor">Monitor</option>
+                    <option value="Periférico">Periférico</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select id="status" class="form-select">
+                    <option value="Disponivel">Disponível</option>
+                    <option value="Em Uso">Em Uso</option>
+                    <option value="Manutencao">Manutenção</option>
+                    <option value="Indisponivel">Indisponível</option> </select>
+            </div>
+            <div class="col-md-1">
+                <button type="submit" id="btnSubmit" class="btn btn-add w-100">Add</button>
+            </div>
+            <div class="col-12 text-end">
+                <button type="button" id="btnCancel" class="btn btn-sm btn-secondary d-none" onclick="resetarForm()">Cancelar Edição</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card p-4">
+        <div class="d-flex justify-content-between mb-3">
+            <h5 class="card-title">Equipamentos Cadastrados</h5>
+            <input type="text" id="busca" class="form-control w-25" placeholder="Filtrar..." onkeyup="filtrar()">
+        </div>
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th> <th>Equipamento</th> <th>Marca</th> <th>Patrimônio</th> <th>Status</th> <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="lista-devices"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const api = '/api/devices';
+
+    async function carregar() {
+        const res = await fetch(api);
+        const data = await res.json();
+        renderizar(data);
+    }
+
+    function renderizar(devices) {
+        const lista = document.getElementById('lista-devices');
+        lista.innerHTML = '';
+        devices.forEach(d => {
+            let badgeColor = 'bg-secondary';
+            if (d.status === 'Manutencao') badgeColor = 'bg-danger';
+            else if (d.status === 'Em Uso') badgeColor = 'bg-primary';
+            else if (d.status === 'Disponivel') badgeColor = 'bg-success';
+            else if (d.status === 'Indisponivel') badgeColor = 'bg-dark'; // Cor para Indisponível
+
+            lista.innerHTML += `
+                <tr>
+                    <td>${d.id}</td>
+                    <td><strong>${d.name || ''}</strong><br><small class="text-muted">${d.category || ''}</small></td>
+                    <td>${d.brand || 'N/A'}</td>
+                    <td><span class="badge bg-secondary">${d.assetTag || ''}</span></td>
+                    <td><span class="badge ${badgeColor}">${d.status || 'Pendente'}</span></td>
+                    <td>
+                        <button onclick="prepararEdicao(${JSON.stringify(d).replace(/"/g, '&quot;')})" class="btn btn-sm btn-edit">Editar</button>
+                        <button onclick="deletar(${d.id})" class="btn btn-sm btn-outline-danger">Excluir</button>
+                    </td>
+                </tr>`;
+        });
+    }
+
+    document.getElementById('deviceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('deviceId').value;
+        const payload = {
+            name: document.getElementById('name').value,
+            brand: document.getElementById('brand').value,
+            assetTag: document.getElementById('assetTag').value,
+            category: document.getElementById('category').value,
+            status: document.getElementById('status').value
+        };
+
+        const metodo = id ? 'PUT' : 'POST';
+        const url = id ? `${api}/${id}` : api;
+
+        await fetch(url, {
+            method: metodo,
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        
+        resetarForm();
+        carregar();
+    });
+
+    function prepararEdicao(device) {
+        document.getElementById('formTitle').innerText = "Editando Equipamento ID: " + device.id;
+        document.getElementById('deviceId').value = device.id;
+        document.getElementById('name').value = device.name;
+        document.getElementById('brand').value = device.brand;
+        document.getElementById('assetTag').value = device.assetTag;
+        document.getElementById('category').value = device.category;
+        document.getElementById('status').value = device.status;
+        
+        document.getElementById('btnSubmit').innerText = "Salvar";
+        document.getElementById('btnSubmit').className = "btn btn-edit w-100";
+        document.getElementById('btnCancel').classList.remove('d-none');
+    }
+
+    function resetarForm() {
+        document.getElementById('deviceForm').reset();
+        document.getElementById('deviceId').value = '';
+        document.getElementById('formTitle').innerText = "Novo Equipamento";
+        document.getElementById('btnSubmit').innerText = "Add";
+        document.getElementById('btnSubmit').className = "btn btn-add w-100";
+        document.getElementById('btnCancel').classList.add('d-none');
+    }
+
+    async function deletar(id) {
+        if(confirm('Remover este ativo permanentemente?')) {
+            await fetch(`${api}/${id}`, { method: 'DELETE' });
+            carregar();
+        }
+    }
+
+    function filtrar() {
+        const termo = document.getElementById('busca').value.toLowerCase();
+        const linhas = document.querySelectorAll('#lista-devices tr');
+        linhas.forEach(linha => {
+            const texto = linha.innerText.toLowerCase();
+            linha.style.display = texto.includes(termo) ? '' : 'none';
+        });
+    }
+
+    carregar();
+</script>
+</body>
+</html>
